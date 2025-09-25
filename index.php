@@ -254,7 +254,7 @@ try {
                                             </div>
                                             <div class="stat-item">
                                                 <span class="stat-number"><?php echo $annee['nb_professeurs']; ?></span>
-                                                <span class="stat-label"><i class="fas fa-chalkboard-teacher"></i> Professeurs</span>
+                                                <span class="stat-label"><i class="fas fa-user-tie"></i> Membres</span>
                                             </div>
                                             <div class="stat-item">
                                                 <span class="stat-number"><?php echo $annee['nb_conseils']; ?></span>

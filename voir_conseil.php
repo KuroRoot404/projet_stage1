@@ -48,15 +48,33 @@ try {
         ORDER BY p.nom, p.prenom
     ");
     $stmt->execute([$conseil_id]);
-    $professeurs_presents = $stmt->fetchAll();
+    $membres_presents = $stmt->fetchAll();  // Renommé de professeurs_presents
 } catch (PDOException $e) {
-    $professeurs_presents = [];
+    $membres_presents = [];  // Renommé
 }
 
 // Fonction pour vérifier l'existence d'un fichier
 function fileExists($filename) {
     if (!$filename) return false;
     return file_exists(__DIR__ . '/assets/uploads/' . $filename);
+}
+
+// Fonction pour formater les dates en français
+function formatDateFr($date, $format = 'd/m/Y') {
+    if (!$date) return 'N/A';
+    
+    setlocale(LC_TIME, 'fr_FR.UTF-8', 'fr_FR', 'fr');
+    
+    $timestamp = strtotime($date);
+    
+    switch ($format) {
+        case 'full':
+            return strftime('%A %d %B %Y', $timestamp);
+        case 'datetime':
+            return strftime('%d/%m/%Y à %H:%M', $timestamp);
+        default:
+            return strftime('%d/%m/%Y', $timestamp);
+    }
 }
 ?>
 
@@ -89,19 +107,19 @@ function fileExists($filename) {
         <!-- Informations générales -->
         <div class="card fade-in">
             <div class="card-header">
-                <h2><i class="fas fa-balance-scale"></i> Conseil de discipline du <?php echo formatDate($conseil['date_conseil'], 'd/m/Y'); ?></h2>
+                <h2><i class="fas fa-balance-scale"></i> Conseil de discipline du <?php echo formatDateFr($conseil['date_conseil']); ?></h2>
             </div>
             <div class="card-body">
                 <div class="row">
                     <div class="col-6">
                         <p><strong><i class="fas fa-calendar-alt"></i> Date du conseil :</strong><br>
-                        <?php echo formatDate($conseil['date_conseil'], 'l d F Y'); ?></p>
+                        <?php echo formatDateFr($conseil['date_conseil'], 'full'); ?></p>
                         
                         <p><strong><i class="fas fa-graduation-cap"></i> Année Academique :</strong><br>
                         <?php echo escape($conseil['annee_libelle']); ?></p>
                         
                         <p><strong><i class="fas fa-clock"></i> Créé le :</strong><br>
-                        <?php echo formatDate($conseil['date_creation'], 'd/m/Y à H:i'); ?></p>
+                        <?php echo formatDateFr($conseil['date_creation'], 'datetime'); ?></p>
                     </div>
                     <div class="col-6">
                         <div class="stats-grid">
@@ -110,8 +128,8 @@ function fileExists($filename) {
                                 <span class="stat-label"><i class="fas fa-users"></i> Élèves concernés</span>
                             </div>
                             <div class="stat-card">
-                                <span class="stat-number"><?php echo count($professeurs_presents); ?></span>
-                                <span class="stat-label"><i class="fas fa-chalkboard-teacher"></i> Professeurs présents</span>
+                                <span class="stat-number"><?php echo count($membres_presents); ?></span>
+                                <span class="stat-label"><i class="fas fa-user-tie"></i> Membres présents</span>
                             </div>
                         </div>
                     </div>
@@ -194,7 +212,7 @@ function fileExists($filename) {
                                     </p>
                                     <?php if ($eleve['date_convocation']): ?>
                                         <p><strong>Date de convocation :</strong><br>
-                                        <span class="text-warning"><i class="fas fa-calendar-alt"></i> <?php echo formatDate($eleve['date_convocation']); ?></span></p>
+                                        <span class="text-warning"><i class="fas fa-calendar-alt"></i> <?php echo formatDateFr($eleve['date_convocation']); ?></span></p>
                                     <?php endif; ?>
                                 </div>
                                 <div class="col-5">
@@ -227,18 +245,18 @@ function fileExists($filename) {
         </div>
 
         <!-- Professeurs présents -->
-        <?php if (!empty($professeurs_presents)): ?>
+        <?php if (!empty($membres_presents)): ?>
         <div class="card fade-in">
             <div class="card-header">
-                <h2><i class="fas fa-chalkboard-teacher"></i> Professeurs présents (<?php echo count($professeurs_presents); ?>)</h2>
+                <h2><i class="fas fa-user-tie"></i> Membres présents (<?php echo count($membres_presents); ?>)</h2>
             </div>
             <div class="card-body">
                 <div class="row">
-                    <?php foreach ($professeurs_presents as $prof): ?>
+                    <?php foreach ($membres_presents as $membre): ?>
                         <div class="col-4">
                             <div class="text-center" style="padding: 1rem; border: 1px solid #dee2e6; border-radius: 8px; margin-bottom: 1rem; background: #f8f9fa;">
-                                <h5><?php echo escape($prof['nom'] . ' ' . $prof['prenom']); ?></h5>
-                                <p class="text-primary"><?php echo escape($prof['matiere']); ?></p>
+                                <h5><?php echo escape($membre['nom'] . ' ' . $membre['prenom']); ?></h5>
+                                <p class="text-primary"><?php echo escape($membre['matiere']); ?></p>
                             </div>
                         </div>
                     <?php endforeach; ?>

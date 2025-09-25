@@ -1,12 +1,9 @@
 <?php
-/**
- * Connexion à la base de données MySQL avec PDO
- */
 
 $host = 'localhost';
 $dbname = 'conseils_discipline';
-$username = 'root'; // À modifier selon votre configuration
-$password = '';     // À modifier selon votre configuration
+$username = 'root';
+$password = '';     
 
 try {
     $pdo = new PDO(

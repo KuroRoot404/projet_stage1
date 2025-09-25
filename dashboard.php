@@ -196,25 +196,72 @@ try {
 // Récupération des élèves ayant passé en conseils
 try {
     $stmt = $pdo->prepare("
-        SELECT DISTINCT e.*, 
-               COUNT(DISTINCT ec.conseil_id) as nb_conseils,
-               MAX(c.date_conseil) as dernier_conseil,
-               MIN(c.date_conseil) as premier_conseil
+        SELECT 
+            e.id,
+            e.nom,
+            e.prenom,
+            e.classe,
+            e.niveau,
+            e.filiere,
+            e.departement,
+            e.responsable,
+            e.parent_nom,
+            e.parent_contact,
+            e.date_convocation,
+            e.annee_id,
+            COUNT(DISTINCT ec.conseil_id) as nb_conseils,
+            MAX(c.date_conseil) as dernier_conseil,
+            MIN(c.date_conseil) as premier_conseil
         FROM eleves e
         INNER JOIN eleve_conseil ec ON e.id = ec.eleve_id
-        INNER JOIN conseils c ON ec.conseil_id = c.id AND c.annee_id = e.annee_id
+        INNER JOIN conseils c ON ec.conseil_id = c.id 
         WHERE e.annee_id = ?
-        GROUP BY e.id
+        GROUP BY 
+            e.id,
+            e.nom,
+            e.prenom,
+            e.classe,
+            e.niveau,
+            e.filiere,
+            e.departement,
+            e.responsable,
+            e.parent_nom,
+            e.parent_contact,
+            e.date_convocation,
+            e.annee_id
         ORDER BY dernier_conseil DESC, e.nom, e.prenom
     ");
     $stmt->execute([$annee_id]);
-    $eleves_conseils = $stmt->fetchAll();
+    $eleves_conseils_raw = $stmt->fetchAll();
     
-    // Nettoyer les résultats
-    foreach ($eleves_conseils as &$eleve) {
-        $eleve['nb_conseils'] = (int)($eleve['nb_conseils'] ?? 0);
+    // Nettoyer et sécuriser les résultats
+    $eleves_conseils = [];
+    foreach ($eleves_conseils_raw as $eleve_raw) {
+        $eleve_clean = [
+            'id' => (int)($eleve_raw['id'] ?? 0),
+            'nom' => trim($eleve_raw['nom'] ?? ''),
+            'prenom' => trim($eleve_raw['prenom'] ?? ''),
+            'classe' => trim($eleve_raw['classe'] ?? ''),
+            'niveau' => trim($eleve_raw['niveau'] ?? ''),
+            'filiere' => trim($eleve_raw['filiere'] ?? ''),
+            'departement' => trim($eleve_raw['departement'] ?? ''),
+            'responsable' => trim($eleve_raw['responsable'] ?? ''),
+            'parent_nom' => trim($eleve_raw['parent_nom'] ?? ''),
+            'parent_contact' => trim($eleve_raw['parent_contact'] ?? ''),
+            'date_convocation' => $eleve_raw['date_convocation'] ?? null,
+            'annee_id' => (int)($eleve_raw['annee_id'] ?? 0),
+            'nb_conseils' => (int)($eleve_raw['nb_conseils'] ?? 0),
+            'dernier_conseil' => $eleve_raw['dernier_conseil'] ?? null,
+            'premier_conseil' => $eleve_raw['premier_conseil'] ?? null
+        ];
+        
+        // Validation supplémentaire
+        if ($eleve_clean['id'] > 0 && !empty($eleve_clean['nom']) && !empty($eleve_clean['prenom'])) {
+            $eleves_conseils[] = $eleve_clean;
+        }
     }
 } catch (PDOException $e) {
+    error_log("Erreur requête élèves conseils: " . $e->getMessage());
     $eleves_conseils = [];
 }
 ?>
@@ -544,13 +591,17 @@ try {
 
         /* Personnalisation des boutons avec les couleurs CERAP */
         .btn-primary {
-            background-color: var(--cerap-light-blue);
-            border-color: var(--cerap-light-blue);
+            background-color: #fff;
+            border: 1px solid var(--cerap-blue);
+            color: var(--cerap-blue);
+            transition: all 0.3s ease;
         }
 
         .btn-primary:hover {
             background-color: var(--cerap-blue);
-            border-color: var(--cerap-blue);
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(26, 59, 92, 0.3);
+            transform: translateY(-1px);
         }
 
         .btn-success {
@@ -559,8 +610,17 @@ try {
         }
 
         .btn-info {
+            background-color: #fff;
+            border: 1px solid #17a2b8;
+            color: #17a2b8;
+            transition: all 0.3s ease;
+        }
+
+        .btn-info:hover {
             background-color: #17a2b8;
-            border-color: #17a2b8;
+            color: #fff ;
+            box-shadow: 0 2px 8px rgba(23, 162, 184, 0.3);
+            transform: translateY(-1px);
         }
 
         .btn-outline-primary {
@@ -571,6 +631,47 @@ try {
         .btn-outline-primary:hover {
             background-color: var(--cerap-light-blue);
             border-color: var(--cerap-light-blue);
+        }
+
+        .eleve-info {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid var(--cerap-light-blue);
+            background-color: rgba(44, 90, 160, 0.05);
+        }
+
+        .eleve-info .badge {
+            margin: 0 5px;
+        }
+
+        .eleve-info small {
+            margin-left: 10px;
+        }
+
+        /* Bouton de génération de convocation */
+        .convocation-btn {
+            padding: 1rem 2rem;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, var(--cerap-blue), var(--cerap-light-blue));
+            color: white;
+            border: none;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+            display: inline-block;
+            text-decoration: none;
+        }
+
+        .convocation-btn i {
+            display: block;
+            margin-bottom: 0.3rem;
+            font-size: 1.5em;
+        }
+
+        .my-5 {
+            margin-top: 2rem !important;
+            margin-bottom: 2rem !important;
         }
     </style> 
 </head>
@@ -617,7 +718,7 @@ try {
             </div>
             <div class="stat-card">
                 <span class="stat-number"><?php echo $stats['nb_professeurs']; ?></span>
-                <span class="stat-label"><i class="fas fa-chalkboard-teacher"></i> Membres</span>
+                <span class="stat-label"><i class="fas fa-user-tie"></i> Membres</span>
             </div>
             <div class="stat-card">
                 <span class="stat-number"><?php echo $stats['nb_conseils']; ?></span>
@@ -711,7 +812,7 @@ try {
                                         <?php echo $conseil['nb_eleves_concernes']; ?> élève(s)
                                     </span>
                                     <span class="badge badge-success mr-1">
-                                        <?php echo $conseil['nb_professeurs_presents']; ?> prof(s)
+                                        <?php echo $conseil['nb_professeurs_presents']; ?> membre(s)
                                     </span>
                                     <?php
                                     $files = 0;
@@ -729,7 +830,32 @@ try {
                             <?php if (!empty($conseil['eleves_noms'])): ?>
                                 <div class="conseil-eleves">
                                     <strong><i class="fas fa-users"></i> Élèves concernés :</strong> 
-                                    <span class="text-primary"><?php echo escape($conseil['eleves_noms']); ?></span>
+                                    <div class="eleves-liste">
+                                        <?php
+                                        $stmt = $pdo->prepare("
+                                            SELECT e.* 
+                                            FROM eleves e 
+                                            LEFT JOIN eleve_conseil ec ON e.id = ec.eleve_id 
+                                            WHERE ec.conseil_id = ?
+                                        ");
+                                        $stmt->execute([$conseil['id']]);
+                                        $eleves_conseil = $stmt->fetchAll();
+                                        
+                                        foreach($eleves_conseil as $eleve): ?>
+                                            <div class="eleve-info">
+                                                <span class="text-primary"><?php echo escape($eleve['nom'] . ' ' . $eleve['prenom']); ?></span>
+                                                <?php if (!empty($eleve['classe'])): ?>
+                                                    <span class="badge badge-secondary"><?php echo escape($eleve['classe']); ?></span>
+                                                <?php endif; ?>
+                                                <?php if (!empty($eleve['departement'])): ?>
+                                                    <span class="badge badge-info"><?php echo escape($eleve['departement']); ?></span>
+                                                <?php endif; ?>
+                                                <?php if (!empty($eleve['responsable'])): ?>
+                                                    <small class="text-muted"><i class="fas fa-user-shield"></i> <?php echo escape($eleve['responsable']); ?></small>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
                                 </div>
                             <?php endif; ?>
 
@@ -746,7 +872,7 @@ try {
 
                             <?php if (!empty($conseil['professeurs_noms'])): ?>
                                 <div class="mt-2">
-                                    <strong><i class="fas fa-chalkboard-teacher"></i> Professeurs présents :</strong> 
+                                    <strong><i class="fas fa-user-tie"></i> Membres présents :</strong> 
                                     <span class="text-success"><?php echo escape($conseil['professeurs_noms']); ?></span>
                                 </div>
                             <?php endif; ?>
@@ -782,9 +908,8 @@ try {
                             <?php endif; ?>
 
                             <div class="mt-3 text-right">
-                                <a href="voir_conseil.php?id=<?php echo $conseil['id']; ?>" 
-                                   class="btn btn-sm btn-outline-primary">
-                                    <i class="fas fa-eye"></i> Voir les détails
+                                <a href="voir_conseil.php?id=<?php echo $conseil['id']; ?>" class="btn btn-info btn-sm">
+                                    <i class="fas fa-eye"></i> Voir détails
                                 </a>
                             </div>
                         </div>
@@ -806,6 +931,8 @@ try {
                             <tr>
                                 <th>Élève</th>
                                 <th>Classe</th>
+                                <th>Département</th>
+                                <th>Responsable</th>
                                 <th>Nombre de conseils</th>
                                 <th>Premier conseil</th>
                                 <th>Dernier conseil</th>
@@ -821,6 +948,12 @@ try {
                                     </td>
                                     <td>
                                         <span class="badge badge-secondary"><?php echo escape($eleve['classe']); ?></span>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-info"><?php echo escape($eleve['departement']); ?></span>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted"><?php echo escape($eleve['responsable']); ?></small>
                                     </td>
                                     <td>
                                         <span class="text-primary font-weight-bold">
@@ -872,6 +1005,8 @@ try {
                                 <th>Nom</th>
                                 <th>Prénom</th>
                                 <th>Classe</th>
+                                <th>Département</th>
+                                <th>Responsable</th>
                                 <th>Parent/Tuteur</th>
                                 <th>Contact</th>
                                 <th>Date convocation</th>
@@ -883,6 +1018,8 @@ try {
                                     <td><?php echo escape($eleve['nom']); ?></td>
                                     <td><?php echo escape($eleve['prenom']); ?></td>
                                     <td><span class="badge badge-secondary"><?php echo escape($eleve['classe']); ?></span></td>
+                                    <td><span class="badge badge-info"><?php echo escape($eleve['departement']); ?></span></td>
+                                    <td><small class="text-muted"><?php echo escape($eleve['responsable']); ?></small></td>
                                     <td><?php echo escape($eleve['parent_nom']); ?></td>
                                     <td><?php echo escape($eleve['parent_contact']); ?></td>
                                     <td><?php echo formatDate($eleve['date_convocation']); ?></td>
@@ -899,7 +1036,7 @@ try {
         <?php if (!empty($professeurs)): ?>
         <div class="card fade-in">
             <div class="card-header">
-                <h2><i class="fas fa-chalkboard-teacher"></i> Liste des membres du conseil (<?php echo count($professeurs); ?>)</h2>
+                <h2><i class="fas fa-user-tie"></i> Liste des membres du conseil (<?php echo count($professeurs); ?>)</h2>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -908,7 +1045,7 @@ try {
                             <tr>
                                 <th>Nom</th>
                                 <th>Prénom</th>
-                                <th>Matière/Fonction</th>
+                                <th>Fonction</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -925,6 +1062,18 @@ try {
             </div>
         </div>
         <?php endif; ?>
+
+        <!-- Bouton de génération de convocation -->
+        <div class="text-center my-5">
+            <?php if (!empty($eleve) && !empty($conseil)): ?>
+                <a href="generer_convocation.php?conseil_id=<?php echo $conseil['id']; ?>&eleve_id=<?php echo $eleve['id']; ?>" 
+                   class="btn btn-primary convocation-btn" 
+                   target="_blank">
+                    <i class="fas fa-file-pdf mb-2"></i><br>
+                    Générer une convocation
+                </a>
+            <?php endif; ?>
+        </div>
     </div>
 
     <!-- Modal pour les détails d'un élève -->
@@ -1040,9 +1189,24 @@ try {
             });
             
             // Améliorer l'expérience utilisateur avec des transitions
-            const fadeElements = document.querySelectorAll('.fade-in');
-            fadeElements.forEach((element, index) => {
-                element.style.animationDelay = `${index * 0.1}s`;
+            setTimeout(() => {
+                const fadeElements = document.querySelectorAll('.fade-in');
+                fadeElements.forEach((element, index) => {
+                    element.style.animationDelay = `${index * 0.1}s`;
+                });
+            }, 50);
+            
+            searchForm.classList.add('fade-in');
+            
+            setTimeout(() => {
+                searchInput.blur();
+            }, 300);
+            
+            searchForm.addEventListener('submit', function() {
+                const fadeElements = document.querySelectorAll('.fade-in');
+                fadeElements.forEach((element, index) => {
+                    element.style.animationDelay = `${index * 0.1}s`;
+                });
             });
         });
     </script>
